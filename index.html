@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en" class="dark"> <!-- Force dark mode -->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Macro Forecaster</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Plotly.js (Interactive Charts) -->
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        /* Custom dark theme for Tailwind */
+        .dark {
+            color-scheme: dark;
+        }
+        body {
+            background-color: #292f4d; /* dark:bg-gray-900 */
+            color: #d1d5db; /* dark:text-gray-300 */
+        }
+        /* Style for select multiple */
+        select[multiple] {
+            height: 150px; /* Give it some height */
+        }
+        select, input {
+            background-color: #222451; /* dark:bg-gray-700 */
+            border-color: #36383c; /* dark:border-gray-600 */
+        }
+    </style>
+</head>
+<body class="font-sans antialiased">
+
+    <div class="container mx-auto p-4 md:p-8">
+
+        <!-- Header -->
+        <header class="mb-8">
+            <h1 class="text-4xl font-bold text-white mb-2">Global Macro Forecaster</h1>
+            <p class="text-lg text-gray-400">Select countries and indicators to generate forecasts.</p>
+        </header>
+
+        <!-- Controls Section -->
+        <div class="bg-gray-800 p-6 rounded-lg shadow-lg mb-8">
+            <form id="forecast-form" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6">
+                
+                <!-- Country Selection -->
+                <div>
+                    <label for="country-select" class="block text-sm font-medium text-gray-300 mb-2">Country (Hold Ctrl/Cmd to select multiple)</label>
+                    <select id="country-select" name="countries" multiple class="w-full rounded-md shadow-sm border-gray-600 bg-gray-700 text-white focus:ring-blue-500 focus:border-blue-500">
+                        <option>USA</option>
+                        <option>China</option>
+                        <option>Germany</option>
+                        <option>India</option>
+                        <option>Japan</option>
+                        <option>United Kingdom</option>
+                        <option>France</option>
+                        <option>Brazil</option>
+                        <option>Canada</option>
+                    </select>
+                    <p class="text-xs text-gray-400 mt-1">Select 1 for forecast, 2+ for comparison.</p>
+                </div>
+
+                <!-- Indicator Selection -->
+                <div>
+                    <label for="indicator-select" class="block text-sm font-medium text-gray-300 mb-2">Indicator</label>
+                    <select id="indicator-select" name="indicator" class="w-full rounded-md shadow-sm border-gray-600 bg-gray-700 text-white focus:ring-blue-500 focus:border-blue-500">
+                        <option>GDP_Growth</option>
+                        <option>Inflation</option>
+                        <option>Unemployment</option>
+                        <option>GDP (Current USD)</option>
+                        <option>Foreign Direct Investment (FDI)</option>
+                        <option>Total Reserves (incl. gold)</option>
+                        <option>Population, Total</option>
+                        <option>Government Debt (% of GDP)</option>
+                    </select>
+                </div>
+
+                <!-- Start Year -->
+                <div>
+                    <label for="start-year" class="block text-sm font-medium text-gray-300 mb-2">Start Year</label>
+                    <input type="number" id="start-year" name="start-year" value="2000" class="w-full rounded-md shadow-sm border-gray-600 bg-gray-700 text-white focus:ring-blue-500 focus:border-blue-500">
+                </div>
+
+                <!-- End Year -->
+                <div>
+                    <label for="end-year" class="block text-sm font-medium text-gray-300 mb-2">End Year</label>
+                    <input type="number" id="end-year" name="end-year" value="2023" class="w-full rounded-md shadow-sm border-gray-600 bg-gray-700 text-white focus:ring-blue-500 focus:border-blue-500">
+                </div>
+
+                <!-- Submit Button -->
+                <div class="md:col-span-1 lg:col-span-1 flex items-end">
+                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-md shadow-lg transition duration-300 ease-in-out">
+                        Run Forecast
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Loading Spinner (hidden by default) -->
+        <div id="loading" class="hidden text-center my-10">
+            <svg class="animate-spin -ml-1 mr-3 h-10 w-10 text-blue-500 inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+              <span class="text-xl text-gray-300 align-middle">Generating Forecast...</span>
+        </div>
+
+        <!-- Error Message (hidden by default) -->
+        <div id="error-message" class="hidden bg-red-800 text-red-100 p-4 rounded-md mb-8 shadow-lg">
+            <strong>Error:</strong> <span id="error-text"></span>
+        </div>
+
+        <!-- Results Section (hidden by default) -->
+        <div id="results" class="hidden space-y-8">
+            
+            <!-- Container for Single Country Forecast -->
+            <div id="forecast-results" class="hidden space-y-8">
+                <!-- Historical Trend -->
+                <div class="bg-gray-800 p-4 md:p-6 rounded-lg shadow-lg">
+                    <h2 class="text-2xl font-semibold text-white mb-4">Historical Trend</h2>
+                    <!-- --- FIX --- Set a large min-height and let Plotly be responsive -->
+                    <div id="trend-plot" class="w-full min-h-[75vh]"></div>
+                </div>
+
+                <!-- Forecast vs. Actuals -->
+                <div class="bg-gray-800 p-4 md:p-6 rounded-lg shadow-lg">
+                    <h2 class="text-2xl font-semibold text-white mb-4">Forecast vs. Actuals</h2>
+                    <div id="forecast-plot" class="w-full min-h-[75vh]"></div>
+                </div>
+
+                <!-- Evaluation & Download -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="bg-gray-800 p-4 md:p-6 rounded-lg shadow-lg">
+                        <h2 class="text-2xl font-semibold text-white mb-4">Model Evaluation (RMSE & MAPE)</h2>
+                        <div id="eval-table" class="overflow-x-auto"></div>
+                    </div>
+                    <div class="bg-gray-800 p-4 md:p-6 rounded-lg shadow-lg">
+                        <h2 class="text-2xl font-semibold text-white mb-4">Download Forecast</h2>
+                        <p class="text-gray-400 mb-4">Download the 5-year forecast data as a CSV file.</p>
+                        <a id="download-csv" href="#" download="forecast.csv" class="hidden w-full text-center bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-md shadow-lg transition duration-300 ease-in-out">
+                            Download CSV
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Container for Multi-Country Comparison -->
+            <div id="comparison-results" class="hidden space-y-8">
+                <div class="bg-gray-800 p-4 md:p-6 rounded-lg shadow-lg">
+                    <h2 class="text-2xl font-semibold text-white mb-4">Multi-Country Comparison</h2>
+                    <div id="comparison-plot" class="w-full min-h-[75vh]"></div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        const form = document.getElementById('forecast-form');
+        const loading = document.getElementById('loading');
+        const results = document.getElementById('results');
+        const errorMessage = document.getElementById('error-message');
+        const errorText = document.getElementById('error-text');
+        
+        // Result containers
+        const forecastResults = document.getElementById('forecast-results');
+        const comparisonResults = document.getElementById('comparison-results');
+        
+        // Result elements
+        const trendPlot = document.getElementById('trend-plot');
+        const forecastPlot = document.getElementById('forecast-plot');
+        const evalTable = document.getElementById('eval-table');
+        const downloadCSV = document.getElementById('download-csv');
+        const comparisonPlot = document.getElementById('comparison-plot');
+
+        // --- Plotly Config ---
+        const plotlyConfig = {
+            responsive: true // --- FIX --- Make Plotly plots responsive to their container
+        };
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            // 1. Reset UI
+            loading.classList.remove('hidden');
+            results.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            forecastResults.classList.add('hidden');
+            comparisonResults.classList.add('hidden');
+            downloadCSV.classList.add('hidden');
+
+            // 2. Get Form Data
+            const formData = new FormData(form);
+            const selectedCountries = Array.from(document.getElementById('country-select').selectedOptions).map(opt => opt.value);
+            
+            const data = {
+                countries: selectedCountries,
+                indicator: formData.get('indicator'),
+                start_year: formData.get('start-year'),
+                end_year: formData.get('end-year'),
+            };
+
+            try {
+                // 3. Make API Call
+                const response = await fetch('/forecast', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(result.error || 'An unknown error occurred.');
+                }
+
+                // 4. Handle Response
+                // --- FIX for small charts ---
+                // Make the main results container visible FIRST
+                results.classList.remove('hidden');
+
+                if (result.plot_type === "forecast") {
+                    // --- Single Country Forecast ---
+                    
+                    // Make the forecast container visible BEFORE plotting
+                    forecastResults.classList.remove('hidden');
+
+                    const trendFig = JSON.parse(result.trend_plot_json);
+                    Plotly.newPlot(trendPlot, trendFig.data, trendFig.layout, plotlyConfig); // --- FIX --- Add responsive config
+                    
+                    const forecastFig = JSON.parse(result.forecast_plot_json);
+                    Plotly.newPlot(forecastPlot, forecastFig.data, forecastFig.layout, plotlyConfig); // --- FIX --- Add responsive config
+                    
+                    evalTable.innerHTML = result.eval_html;
+                    
+                    if (result.csv_b64) {
+                        downloadCSV.href = 'data:text/csv;base64,' + result.csv_b64;
+                        downloadCSV.download = result.filename;
+                        downloadCSV.classList.remove('hidden');
+                    }
+                    // forecastResults.classList.remove('hidden'); // <-- Moved up
+
+                } else if (result.plot_type === "comparison") {
+                    // --- Multi-Country Comparison ---
+                    
+                    // Make the comparison container visible BEFORE plotting
+                    comparisonResults.classList.remove('hidden');
+
+                    const comparisonFig = JSON.parse(result.comparison_plot_json);
+                    Plotly.newPlot(comparisonPlot, comparisonFig.data, comparisonFig.layout, plotlyConfig); // --- FIX --- Add responsive config
+                    // comparisonResults.classList.remove('hidden'); // <-- Moved up
+                }
+                
+                // results.classList.remove('hidden'); // <-- Moved up
+
+            } catch (error) {
+                // 5. Handle Errors
+                console.error('Fetch Error:', error);
+                errorText.textContent = error.message;
+                errorMessage.classList.remove('hidden');
+F            } finally {
+                // 6. Hide loading spinner
+                loading.classList.add('hidden');
+            }
+        });
+    </script>
+
+</body>
+</html>
+
+
